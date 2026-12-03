@@ -2,6 +2,7 @@ name: cafe
 
 services:
   db:
+    container_name: cafe_db
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -24,6 +25,7 @@ services:
       retries: 20
 
   app:
+    container_name: cafe_app
     build: ./app
     restart: unless-stopped
     depends_on:
