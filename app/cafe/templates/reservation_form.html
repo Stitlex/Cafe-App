@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Бронювання{% endblock %}
+{% block content %}
+<div class="page-title"><h1><i class="bi bi-calendar-plus"></i> {{ 'Редагування бронювання №%d'|format(id) if id else 'Нове бронювання' }}</h1></div>
+<div class="card" style="max-width: 720px"><div class="card-body">
+  <form method="post">
+    <div class="row g-3">
+      <div class="col-md-6"><label class="form-label">Ім'я гостя *</label>
+        <input class="form-control" name="guest_name" value="{{ values.guest_name }}" required></div>
+      <div class="col-md-6"><label class="form-label">Телефон *</label>
+        <input class="form-control" type="tel" name="guest_phone" value="{{ values.guest_phone }}" placeholder="+380..." required></div>
+      <div class="col-md-4"><label class="form-label">Дата *</label>
+        <input class="form-control" type="date" name="date" value="{{ values.date }}" required></div>
+      <div class="col-md-4"><label class="form-label">З *</label>
+        <input class="form-control" type="time" name="time_from" value="{{ values.time_from }}" required></div>
+      <div class="col-md-4"><label class="form-label">До *</label>
+        <input class="form-control" type="time" name="time_to" value="{{ values.time_to }}" required></div>
+      <div class="col-md-4"><label class="form-label">Кількість гостей *</label>
+        {% set guests = (values.guests_count or 2)|int %}
+        <select class="form-select" name="guests_count" id="guests" required>
+          {% for n in range(1, (tables|map(attribute='seats')|max or 1) + 1) %}
+          <option value="{{ n }}" {% if n == guests %}selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select></div>
+      <div class="col-md-8"><label class="form-label">Столик *</label>
+        <select class="form-select" name="table_id" id="table" required><option value="">– оберіть –</option>
+          {% for t in tables %}<option value="{{ t.table_id }}" data-seats="{{ t.seats }}" {% if values.table_id|string == t.table_id|string %}selected{% endif %}>
+            №{{ t.table_number }} – {{ t.seats|seats }}, {{ t.location }}</option>{% endfor %}
+        </select>
+        <div class="form-text">Показано тільки столики, де вистачає місць.</div></div>
+    </div>
+    <div class="mt-3">
+      <button class="btn btn-dark"><i class="bi bi-check-lg"></i> Зберегти</button>
+      <a class="btn btn-link" href="{{ url_for('tables.reservations') }}">Скасувати</a>
+    </div>
+  </form>
+</div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Столики, де місць менше, ніж гостей, стають недоступними для вибору
+  const guestsSel = document.getElementById('guests');
+  const tableSel = document.getElementById('table');
+  function filterTables() {
+    const g = parseInt(guestsSel.value);
+    for (const o of tableSel.options) {
+      if (!o.value) continue;
+      const small = parseInt(o.dataset.seats) < g;
+      o.disabled = small;
+      o.hidden = small;
+    }
+    if (tableSel.selectedOptions[0] && tableSel.selectedOptions[0].disabled) tableSel.value = '';
+  }
+  guestsSel.addEventListener('change', filterTables);
+  filterTables();
+</script>
+{% endblock %}

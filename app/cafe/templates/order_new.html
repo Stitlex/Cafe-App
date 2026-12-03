@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Нове замовлення{% endblock %}
+{% block content %}
+<div class="page-title"><h1><i class="bi bi-plus-circle"></i> Нове замовлення</h1></div>
+<div class="card" style="max-width: 600px"><div class="card-body">
+  <form method="post">
+    <div class="mb-3"><label class="form-label">Столик</label>
+      <select class="form-select" name="table_id">
+        <option value="">З собою (без столика)</option>
+        {% for t in tables %}
+        <option value="{{ t.table_id }}" {% if t.busy %}disabled{% endif %} {% if selected == t.table_id|string %}selected{% endif %}>
+          №{{ t.table_number }} – {{ t.seats|seats }}, {{ t.location }}{% if t.busy %} (зайнятий){% endif %}</option>
+        {% endfor %}
+      </select></div>
+    <div class="mb-3"><label class="form-label">Кількість гостей</label>
+      <input class="form-control" type="number" min="1" name="guests_count" value="2" required></div>
+    <div class="mb-3"><label class="form-label">Коментар</label>
+      <textarea class="form-control" name="comment" rows="2" placeholder="напр. алергія на горіхи"></textarea></div>
+    <button class="btn btn-dark"><i class="bi bi-check-lg"></i> Відкрити замовлення</button>
+    <a class="btn btn-link" href="{{ url_for('orders.list_orders') }}">Скасувати</a>
+  </form>
+</div></div>
+{% endblock %}

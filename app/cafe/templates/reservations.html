@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Бронювання{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1><i class="bi bi-calendar-check"></i> Бронювання</h1>
+  <span class="badge text-bg-secondary">{{ rows|length }}</span>
+  <a class="btn btn-outline-dark ms-auto" href="{{ url_for('tables.free_tables') }}"><i class="bi bi-search"></i> Вільні столики</a>
+  <a class="btn btn-dark" href="{{ url_for('tables.reservation_form') }}"><i class="bi bi-plus-lg"></i> Нове бронювання</a>
+</div>
+
+<form class="card card-body mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-2"><label class="form-label small">З дати</label><input class="form-control" type="date" name="date_from" value="{{ f.date_from }}"></div>
+    <div class="col-md-2"><label class="form-label small">По дату</label><input class="form-control" type="date" name="date_to" value="{{ f.date_to }}"></div>
+    <div class="col-md-2"><label class="form-label small">Статус</label>
+      <select class="form-select" name="status"><option value="">Усі</option>
+        {% for k, v in LABELS.reservation.items() %}<option value="{{ k }}" {% if f.status == k %}selected{% endif %}>{{ v[0] }}</option>{% endfor %}
+      </select></div>
+    <div class="col-md-3"><label class="form-label small">Ім'я або телефон гостя</label><input class="form-control" name="q" value="{{ f.q }}"></div>
+    <div class="col-md-2"><button class="btn btn-outline-dark w-100"><i class="bi bi-funnel"></i> Фільтрувати</button></div>
+  </div>
+</form>
+
+<div class="card"><div class="table-responsive">
+  <table class="table table-hover mb-0">
+    <thead class="table-light"><tr><th>№</th><th>Дата</th><th>Час</th><th>Столик</th><th>Гість</th><th>Телефон</th><th>Гостей</th><th>Статус</th><th>Створив</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.reservation_id }}</td><td>{{ r.reserved_from.date()|dt }}</td>
+        <td>{{ r.reserved_from|tm }}–{{ r.reserved_to|tm }}</td>
+        <td>№{{ r.table_number }} <span class="text-muted small">({{ r.location }})</span></td>
+        <td>{{ r.guest_name }}</td><td>{{ r.guest_phone }}</td><td>{{ r.guests_count }}</td>
+        <td>{{ r.status|badge('reservation')|safe }}</td><td class="small">{{ r.created_by_name or '–' }}</td>
+        <td class="text-end text-nowrap">
+          {% if r.status == 'active' %}
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('tables.reservation_form', id=r.reservation_id) }}" title="Редагувати"><i class="bi bi-pencil"></i></a>
+          <form class="d-inline" method="post" action="{{ url_for('tables.reservation_status', id=r.reservation_id, status='completed') }}">
+            <button class="btn btn-sm btn-outline-success" title="Гості прийшли"><i class="bi bi-check2"></i></button></form>
+          <form class="d-inline" method="post" action="{{ url_for('tables.reservation_status', id=r.reservation_id, status='cancelled') }}" data-confirm="Скасувати бронювання?">
+            <button class="btn btn-sm btn-outline-danger" title="Скасувати"><i class="bi bi-x-lg"></i></button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="10" class="text-center text-muted py-4">Бронювань не знайдено</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% endblock %}

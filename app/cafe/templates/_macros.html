@@ -1,0 +1,14 @@
+{% macro cell(value, fmt) -%}
+  {%- if fmt == 'money' -%}{{ value|money }}
+  {%- elif fmt == 'num' -%}{{ value|num }}
+  {%- elif fmt == 'dt' -%}{{ value|dt }}
+  {%- elif fmt and fmt.startswith('badge:') -%}{{ value|badge(fmt[6:])|safe }}
+  {%- elif value is none -%}<span class="text-muted">–</span>
+  {%- else -%}{{ value }}{%- endif -%}
+{%- endmacro %}
+
+{% macro delete_button(url, text='Видалити запис?') -%}
+<form method="post" action="{{ url }}" class="d-inline" data-confirm="{{ text }}">
+  <button class="btn btn-sm btn-outline-danger" title="Видалити"><i class="bi bi-trash"></i></button>
+</form>
+{%- endmacro %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import cell %}
+{% block title %}{{ report.title }}{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1>{{ report.title }}</h1>
+  <a class="btn btn-outline-dark ms-auto" href="{{ url_for('reports.index') }}">← Усі звіти</a>
+</div>
+<p class="text-muted">{{ report.description }}</p>
+
+{% if report.params %}
+<form class="card card-body mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    {% for p in report.params %}
+    <div class="col-md-2">
+      <label class="form-label small">{{ p.label }}</label>
+      {% if p.type == 'select' %}
+        <select class="form-select" name="{{ p.name }}">
+          {% if not p.default %}<option value="">Усі</option>{% endif %}
+          {% for v, t in options[p.name] %}<option value="{{ v }}" {% if values[p.name]|string == v|string %}selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+      {% else %}
+        <input class="form-control" type="{{ p.type }}" name="{{ p.name }}" value="{{ values[p.name] }}" {% if p.type == 'number' %}step="any"{% endif %}>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <div class="col-md-2"><button class="btn btn-dark w-100"><i class="bi bi-play-fill"></i> Виконати</button></div>
+  </div>
+</form>
+{% endif %}
+
+{% if report.chart and rows %}
+<div class="card card-body mb-3">
+  <div class="bar" style="height:160px">
+    {% for r in rows %}<div style="height: {{ ((r[report.chart[1]] or 0) / (chart_max or 1) * 100)|round }}%" title="{{ r[report.chart[0]] }}: {{ r[report.chart[1]] }}"></div>{% endfor %}
+  </div>
+  {% if rows|length <= 31 %}
+  <div class="d-flex small text-muted mt-1" style="gap:8px">
+    {% for r in rows %}<div class="flex-fill text-center text-truncate" style="flex-basis:0">{{ r[report.chart[0]].strftime('%d.%m') if r[report.chart[0]] is not string and r[report.chart[0]].strftime is defined else r[report.chart[0]] }}</div>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card mb-3">
+  <div class="card-header d-flex"><span>Результат: {{ rows|length }} рядків</span>
+    {% if total is not none %}<span class="ms-auto">Разом: <b>{{ total|money }}</b></span>{% endif %}</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead class="table-light"><tr>{% for c in report.columns %}<th>{{ c.label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>{% for c in report.columns %}<td>{{ cell(r[c.key], c.fmt) }}</td>{% endfor %}</tr>
+      {% else %}
+        <tr><td colspan="{{ report.columns|length }}" class="text-center text-muted py-4">Немає даних</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

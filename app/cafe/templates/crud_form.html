@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ cfg.title_one }}{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1><i class="bi bi-{{ cfg.icon }}"></i> {{ cfg.title_one }}: {{ 'новий запис' if is_new else 'редагування' }}</h1>
+</div>
+<div class="card" style="max-width: 720px">
+  <div class="card-body">
+    <form method="post">
+      {% for f in cfg.fields %}
+      {% set v = values.get(f.name) %}
+      <div class="mb-3">
+        {% if f.type == 'checkbox' %}
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="{{ f.name }}" id="{{ f.name }}"
+                   {% if v or (is_new and v is none) %}checked{% endif %}>
+            <label class="form-check-label" for="{{ f.name }}">{{ f.label }}</label>
+          </div>
+        {% else %}
+          <label class="form-label" for="{{ f.name }}">{{ f.label }}{% if f.required %} <span class="text-danger">*</span>{% endif %}</label>
+          {% if f.type == 'textarea' %}
+            <textarea class="form-control" name="{{ f.name }}" id="{{ f.name }}" rows="3" {% if f.required %}required{% endif %}>{{ v if v is not none }}</textarea>
+          {% elif f.type == 'select' %}
+            <select class="form-select" name="{{ f.name }}" id="{{ f.name }}" {% if f.required %}required{% endif %}>
+              <option value="">– оберіть –</option>
+              {% for val, text in options[f.name] %}
+              <option value="{{ val }}" {% if v is not none and val|string == v|string %}selected{% endif %}>{{ text }}</option>
+              {% endfor %}
+            </select>
+          {% else %}
+            <input class="form-control" type="{{ f.type }}" name="{{ f.name }}" id="{{ f.name }}"
+                   value="{{ v if v is not none else (today.isoformat() if f.type == 'date' and is_new else '') }}"
+                   {% if f.step %}step="{{ f.step }}"{% endif %} {% if f.min %}min="{{ f.min }}"{% endif %}
+                   {% if f.required %}required{% endif %}>
+          {% endif %}
+        {% endif %}
+        {% if f.help %}<div class="form-text">{{ f.help }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <button class="btn btn-dark"><i class="bi bi-check-lg"></i> Зберегти</button>
+      <a class="btn btn-link" href="{{ url_for('crud.list_view', name=cfg.name) }}">Скасувати</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

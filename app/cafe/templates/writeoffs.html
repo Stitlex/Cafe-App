@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Списання{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1><i class="bi bi-journal-minus"></i> Журнал списань</h1>
+  <span class="badge text-bg-secondary">{{ rows|length }}</span>
+  <button class="btn btn-dark ms-auto" data-bs-toggle="collapse" data-bs-target="#newWo"><i class="bi bi-plus-lg"></i> Списати</button>
+</div>
+
+<div class="collapse mb-3" id="newWo"><div class="card card-body">
+  <form class="row g-2 align-items-end" method="post" action="{{ url_for('storage.writeoff_new') }}">
+    <div class="col-md-4"><label class="form-label small">Інгредієнт</label>
+      <select class="form-select" name="ingredient_id" required><option value="">–</option>
+        {% for i in ingredients %}<option value="{{ i.ingredient_id }}">{{ i.name }} (залишок {{ i.stock_quantity|num }} {{ i.unit }})</option>{% endfor %}
+      </select></div>
+    <div class="col-md-2"><label class="form-label small">Кількість</label>
+      <input class="form-control" type="number" step="0.001" min="0.001" name="quantity" required></div>
+    <div class="col-md-2"><label class="form-label small">Причина</label>
+      <select class="form-select" name="reason"><option value="spoilage">Псування</option><option value="inventory">Інвентаризація</option></select></div>
+    <div class="col-md-3"><label class="form-label small">Коментар</label><input class="form-control" name="comment"></div>
+    <div class="col-md-1"><button class="btn btn-danger w-100">OK</button></div>
+  </form>
+</div></div>
+
+<form class="card card-body mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-2"><label class="form-label small">З дати</label><input class="form-control" type="date" name="date_from" value="{{ f.date_from }}"></div>
+    <div class="col-md-2"><label class="form-label small">По дату</label><input class="form-control" type="date" name="date_to" value="{{ f.date_to }}"></div>
+    <div class="col-md-2"><label class="form-label small">Причина</label>
+      <select class="form-select" name="reason"><option value="">Усі</option>
+        {% for k, v in LABELS.reason.items() %}<option value="{{ k }}" {% if f.reason == k %}selected{% endif %}>{{ v[0] }}</option>{% endfor %}
+      </select></div>
+    <div class="col-md-3"><label class="form-label small">Інгредієнт</label>
+      <select class="form-select" name="ingredient_id"><option value="">Усі</option>
+        {% for i in ingredients %}<option value="{{ i.ingredient_id }}" {% if f.ingredient_id == i.ingredient_id|string %}selected{% endif %}>{{ i.name }}</option>{% endfor %}
+      </select></div>
+    <div class="col-md-2"><button class="btn btn-outline-dark w-100"><i class="bi bi-funnel"></i> Фільтрувати</button></div>
+  </div>
+</form>
+
+<div class="card"><div class="table-responsive">
+  <table class="table table-hover mb-0">
+    <thead class="table-light"><tr><th>Дата</th><th>Інгредієнт</th><th>Кількість</th><th>Причина</th><th>Деталі</th><th>Працівник</th></tr></thead>
+    <tbody>
+    {% for w in rows %}
+      <tr>
+        <td>{{ w.created_at|dt }}</td><td>{{ w.ingredient }}</td><td>{{ w.quantity|num }} {{ w.unit }}</td>
+        <td>{{ w.reason|badge('reason')|safe }}</td>
+        <td class="small">{% if w.order_id %}{{ w.dish_name }}, замовлення №{{ w.order_id }}{% else %}{{ w.comment or '' }}{% endif %}</td>
+        <td class="small">{{ w.employee or '–' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="text-center text-muted py-4">Списань не знайдено</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% endblock %}

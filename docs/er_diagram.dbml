@@ -1,0 +1,183 @@
+// ER-діаграма ІС «Кафе»
+
+Project cafe {
+  database_type: 'PostgreSQL'
+  Note: 'Інформаційна система кафе (курсова робота)'
+}
+
+// Персонал
+
+Table positions {
+  position_id serial [pk]
+  name varchar(50) [not null, unique, note: 'Назва посади']
+}
+
+Table employees {
+  employee_id serial [pk]
+  last_name varchar(50) [not null]
+  first_name varchar(50) [not null]
+  middle_name varchar(50)
+  phone varchar(20) [not null, unique]
+  email varchar(100) [unique]
+  hire_date date [not null, default: `current_date`]
+  position_id int [not null, ref: > positions.position_id]
+  is_active boolean [not null, default: true]
+}
+
+Table users {
+  user_id serial [pk]
+  employee_id int [not null, unique, ref: - employees.employee_id]
+  username varchar(50) [not null, unique]
+  password_hash varchar(255) [not null]
+  role varchar(10) [not null, note: "CHECK IN ('admin','waiter','cook','barista')"]
+  is_active boolean [not null, default: true]
+  last_login timestamptz
+}
+
+Table shifts {
+  shift_id serial [pk]
+  employee_id int [not null, ref: > employees.employee_id]
+  shift_date date [not null]
+  start_time time [not null]
+  end_time time [not null, note: 'CHECK end_time > start_time']
+  name varchar(30) [not null, note: 'Ранкова / Вечірня']
+  Note: 'EXCLUDE USING gist (employee_id WITH =, tsrange(дата+початок, дата+кінець) WITH &&) – зміни одного працівника не перетинаються'
+}
+
+// Меню
+
+Table menu_categories {
+  category_id serial [pk]
+  name varchar(50) [not null, unique]
+  description text
+  sort_order int [not null, default: 0]
+}
+
+Table dishes {
+  dish_id serial [pk]
+  category_id int [not null, ref: > menu_categories.category_id]
+  name varchar(100) [not null, unique]
+  description text
+  price numeric(8,2) [not null, note: 'CHECK price > 0']
+  portion_size int [note: 'Вихід порції, CHECK > 0']
+  portion_unit varchar(2) [not null, default: 'г', note: "CHECK IN ('г','мл') – вага страви або об'єм напою"]
+  is_available boolean [not null, default: true]
+}
+
+Table dish_ingredients {
+  dish_id int [ref: > dishes.dish_id]
+  ingredient_id int [ref: > ingredients.ingredient_id]
+  quantity numeric(10,3) [not null, note: 'На 1 порцію, CHECK > 0']
+
+  indexes {
+    (dish_id, ingredient_id) [pk]
+  }
+  Note: 'Рецептура'
+}
+
+// Склад
+
+Table ingredients {
+  ingredient_id serial [pk]
+  name varchar(100) [not null, unique]
+  unit varchar(5) [not null, note: "CHECK IN ('кг','л','шт')"]
+  price numeric(10,2) [not null, default: 0, note: 'Закупівельна ціна за одиницю, CHECK >= 0']
+  stock_quantity numeric(10,3) [not null, default: 0, note: 'CHECK >= 0; + fn_restock, − списання']
+  min_stock numeric(10,3) [not null, default: 0]
+}
+
+Table ingredient_writeoffs {
+  writeoff_id serial [pk]
+  ingredient_id int [not null, ref: > ingredients.ingredient_id]
+  quantity numeric(10,3) [not null, note: 'CHECK > 0']
+  reason varchar(10) [not null, note: "CHECK IN ('order','spoilage','inventory')"]
+  order_item_id int [ref: > order_items.order_item_id, note: 'Якщо reason = order']
+  employee_id int [ref: > employees.employee_id]
+  comment text
+  created_at timestamptz [not null, default: `now()`]
+}
+
+// Зал і замовлення
+
+Table cafe_tables {
+  table_id serial [pk]
+  table_number int [not null, unique]
+  seats int [not null, note: 'CHECK seats BETWEEN 1 AND 20']
+  location varchar(10) [not null, note: "CHECK IN ('зала','тераса','VIP')"]
+  is_active boolean [not null, default: true]
+}
+
+Table reservations {
+  reservation_id serial [pk]
+  table_id int [not null, ref: > cafe_tables.table_id]
+  guest_name varchar(100) [not null]
+  guest_phone varchar(20) [not null]
+  guests_count int [not null, note: 'CHECK > 0']
+  reserved_from timestamptz [not null]
+  reserved_to timestamptz [not null, note: 'CHECK reserved_to > reserved_from']
+  status varchar(10) [not null, default: 'active', note: "CHECK IN ('active','completed','cancelled')"]
+  created_by int [ref: > employees.employee_id]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'EXCLUDE USING gist (table_id WITH =, tstzrange(reserved_from, reserved_to) WITH &&) WHERE status = active'
+}
+
+Table orders {
+  order_id serial [pk]
+  table_id int [ref: > cafe_tables.table_id, note: 'NULL = з собою']
+  waiter_id int [not null, ref: > employees.employee_id]
+  status varchar(10) [not null, default: 'open', note: "CHECK IN ('open','paid','cancelled')"]
+  guests_count int [not null, default: 1]
+  comment text
+  created_at timestamptz [not null, default: `now()`]
+  closed_at timestamptz
+}
+
+Table order_items {
+  order_item_id serial [pk]
+  order_id int [not null, ref: > orders.order_id]
+  dish_id int [not null, ref: > dishes.dish_id]
+  quantity int [not null, note: 'CHECK > 0']
+  unit_price numeric(8,2) [not null, note: 'Ціна на момент продажу']
+  status varchar(10) [not null, default: 'waiting', note: "CHECK IN ('waiting','cooking','ready','served')"]
+  cook_id int [ref: > employees.employee_id]
+  created_at timestamptz [not null, default: `now()`]
+  comment varchar(200) [note: 'Побажання до страви, напр. «без цибулі»']
+  Note: 'Тригер: при status -> cooking списує інгредієнти за рецептурою'
+}
+
+Table payments {
+  payment_id serial [pk]
+  order_id int [not null, unique, ref: - orders.order_id]
+  amount numeric(10,2) [not null, note: 'CHECK > 0, = сума замовлення']
+  method varchar(5) [not null, note: "CHECK IN ('cash','card')"]
+  paid_at timestamptz [not null, default: `now()`]
+  employee_id int [not null, ref: > employees.employee_id]
+}
+
+// Групи (кольори на діаграмі)
+
+TableGroup staff [color: #3498DB] {
+  positions
+  employees
+  users
+  shifts
+}
+
+TableGroup menu [color: #27AE60] {
+  menu_categories
+  dishes
+  dish_ingredients
+}
+
+TableGroup warehouse [color: #E67E22] {
+  ingredients
+  ingredient_writeoffs
+}
+
+TableGroup hall [color: #8E44AD] {
+  cafe_tables
+  reservations
+  orders
+  order_items
+  payments
+}

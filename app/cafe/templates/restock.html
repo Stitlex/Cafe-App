@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Надходження на склад{% endblock %}
+{% block content %}
+<div class="page-title"><h1><i class="bi bi-box-arrow-in-down"></i> Надходження на склад</h1></div>
+
+<div class="card card-body mb-3">
+  <form class="row g-2 align-items-end" method="post">
+    <div class="col-md-5"><label class="form-label small">Інгредієнт *</label>
+      <select class="form-select" name="ingredient_id" id="ing" required><option value="">–</option>
+        {% for i in ingredients %}<option value="{{ i.ingredient_id }}" data-price="{{ i.price }}"
+          {% if selected == i.ingredient_id|string %}selected{% endif %}>{% if i.is_low %}⚠ {% endif %}{{ i.name }} ({{ i.unit }})</option>{% endfor %}
+      </select></div>
+    <div class="col-md-2"><label class="form-label small">Кількість *</label>
+      <input class="form-control" type="number" step="0.001" min="0.001" name="quantity" required></div>
+    <div class="col-md-3"><label class="form-label small">Нова ціна за одиницю, ₴</label>
+      <input class="form-control" type="number" step="0.01" min="0" name="price" id="price" placeholder="не змінювати"></div>
+    <div class="col-md-2"><button class="btn btn-dark w-100"><i class="bi bi-plus-lg"></i> Прийняти</button></div>
+  </form>
+  <div class="form-text">Залишок збільшиться на вказану кількість. Якщо ціну не вказати, залишиться поточна. ⚠ означає, що залишок нижчий за мінімальний.</div>
+</div>
+
+<div class="card"><div class="table-responsive">
+  <table class="table table-hover mb-0">
+    <thead class="table-light"><tr><th>Інгредієнт</th><th>Залишок</th><th>Мінімум</th><th>Ціна за од.</th><th></th></tr></thead>
+    <tbody>
+    {% for i in ingredients %}
+      <tr class="{% if i.is_low %}table-warning{% endif %}">
+        <td>{{ i.name }}</td><td>{{ i.stock_quantity|num }} {{ i.unit }}</td><td>{{ i.min_stock|num }} {{ i.unit }}</td>
+        <td>{{ i.price|money }}</td>
+        <td class="text-end"><a class="btn btn-sm btn-outline-dark" href="{{ url_for('storage.restock', ingredient_id=i.ingredient_id) }}">Прийняти</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Підказка: поточна ціна вибраного інгредієнта
+  const ing = document.getElementById('ing'), price = document.getElementById('price');
+  function hint() { const o = ing.selectedOptions[0]; price.placeholder = o && o.dataset.price ? 'зараз ' + o.dataset.price + ' ₴' : 'не змінювати'; }
+  ing.addEventListener('change', hint); hint();
+</script>
+{% endblock %}

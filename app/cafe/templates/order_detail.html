@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% from "_macros.html" import delete_button %}
+{% block title %}Замовлення №{{ order.order_id }}{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1>Замовлення №{{ order.order_id }}</h1>
+  {{ order.status|badge('order')|safe }}
+  <span class="text-muted">столик {{ order.table_number or '– з собою' }} · {{ order.guests_count }} гост. · {{ order.waiter_name }} · {{ order.created_at|dt }}</span>
+  {% if order.status == 'open' %}
+  <form class="ms-auto" method="post" action="{{ url_for('orders.cancel', id=order.order_id) }}" data-confirm="Скасувати замовлення?">
+    <button class="btn btn-outline-danger"><i class="bi bi-x-circle"></i> Скасувати</button></form>
+  {% endif %}
+</div>
+{% if order.status == 'open' %}
+<form class="card card-body mb-3 py-2" method="post" action="{{ url_for('orders.order_comment', id=order.order_id) }}">
+  <div class="row g-2 align-items-center">
+    <div class="col-auto"><label class="col-form-label" for="order-comment"><i class="bi bi-chat-left-text"></i> Коментар до замовлення</label></div>
+    <div class="col"><input class="form-control" id="order-comment" name="comment" maxlength="500" value="{{ order.comment or '' }}"
+         placeholder="Загальне для всього замовлення, напр. «алергія на горіхи», «подати все одночасно»"></div>
+    <div class="col-auto"><button class="btn btn-outline-dark">Зберегти</button></div>
+  </div>
+</form>
+{% elif order.comment %}
+<div class="alert alert-light border"><i class="bi bi-chat-left-text"></i> <b>Коментар до замовлення:</b> {{ order.comment }}</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead class="table-light"><tr><th>Страва</th><th>К-сть</th><th>Ціна</th><th>Сума</th><th>Статус</th><th>Готує</th><th></th></tr></thead>
+          <tbody>
+          {% for i in items %}
+            <tr>
+              <td>
+                {{ i.dish_name }}
+                {% if order.status == 'open' %}
+                <form class="d-flex gap-1 mt-1" method="post" action="{{ url_for('orders.item_comment', item_id=i.order_item_id) }}">
+                  <input class="form-control form-control-sm {% if i.comment %}border-danger text-danger{% endif %}" name="comment"
+                         maxlength="200" value="{{ i.comment or '' }}" placeholder="коментар до страви">
+                  <button class="btn btn-sm btn-outline-secondary" title="Зберегти коментар"><i class="bi bi-check2"></i></button>
+                </form>
+                {% elif i.comment %}
+                <div class="small text-danger"><i class="bi bi-exclamation-circle"></i> {{ i.comment }}</div>
+                {% endif %}
+              </td>
+              <td>{{ i.quantity }}</td><td>{{ i.unit_price|money }}</td><td>{{ i.amount|money }}</td>
+              <td>{{ i.status|badge('item')|safe }}</td><td class="small">{{ i.cook_name or '–' }}</td>
+              <td class="text-end text-nowrap">
+                {% if order.status == 'open' %}
+                  {% if i.status == 'ready' %}
+                  <form class="d-inline" method="post" action="{{ url_for('orders.serve_item', item_id=i.order_item_id) }}">
+                    <button class="btn btn-sm btn-success"><i class="bi bi-check2"></i> Подано</button></form>
+                  {% elif i.status == 'waiting' %}
+                  {{ delete_button(url_for('orders.delete_item', item_id=i.order_item_id), 'Видалити позицію?') }}
+                  {% endif %}
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7" class="text-center text-muted py-4">Замовлення порожнє – додайте страви</td></tr>
+          {% endfor %}
+          </tbody>
+          <tfoot><tr><th colspan="3" class="text-end">Разом:</th><th colspan="4">{{ order.total|money }}</th></tr></tfoot>
+        </table>
+      </div>
+      {% if order.status == 'open' %}
+      <div class="card-footer">
+        <form class="row g-2" method="post" action="{{ url_for('orders.add_item', id=order.order_id) }}">
+          <div class="col-md-5"><select class="form-select" name="dish_id" required>
+            <option value="">– оберіть страву –</option>
+            {% for cat, group in dishes|groupby('category') %}
+            <optgroup label="{{ cat }}">{% for d in group %}<option value="{{ d.dish_id }}">{{ d.name }} – {{ d.price|money }}</option>{% endfor %}</optgroup>
+            {% endfor %}
+          </select></div>
+          <div class="col-md-1"><input class="form-control" type="number" name="quantity" min="1" value="1" required title="Кількість"></div>
+          <div class="col-md-4"><input class="form-control" name="comment" maxlength="200" placeholder="Коментар до страви (необов'язково)"></div>
+          <div class="col-md-2"><button class="btn btn-dark w-100"><i class="bi bi-plus-lg"></i> Додати</button></div>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-credit-card"></i> Оплата</div>
+      <div class="card-body">
+        {% if payment %}
+          <p class="mb-1">Сплачено <b>{{ payment.amount|money }}</b> ({{ payment.method|label('method') }})</p>
+          <p class="text-muted small mb-0">{{ payment.paid_at|dt }}, прийняв(-ла) {{ payment.employee_name }}</p>
+        {% elif order.status == 'cancelled' %}
+          <p class="text-muted mb-0">Замовлення скасоване</p>
+        {% elif not all_served %}
+          <p class="text-muted mb-0">Оплата стане доступною, коли всі страви будуть подані гостю.</p>
+        {% else %}
+          <form method="post" action="{{ url_for('orders.pay', id=order.order_id) }}" data-confirm="Провести оплату {{ order.total|money }}?">
+            <input type="hidden" name="amount" value="{{ order.total }}">
+            <div class="fs-4 mb-3">До сплати: <b>{{ order.total|money }}</b></div>
+            <div class="btn-group w-100 mb-3" role="group">
+              <input type="radio" class="btn-check" name="method" id="m-card" value="card" checked>
+              <label class="btn btn-outline-dark" for="m-card"><i class="bi bi-credit-card"></i> Картка</label>
+              <input type="radio" class="btn-check" name="method" id="m-cash" value="cash">
+              <label class="btn btn-outline-dark" for="m-cash"><i class="bi bi-cash"></i> Готівка</label>
+            </div>
+            <div class="mb-3"><label class="form-label small">Отримано від гостя (для розрахунку решти)</label>
+              <input class="form-control" type="number" step="0.01" id="given" placeholder="{{ order.total }}">
+              <div class="form-text" id="change"></div></div>
+            <button class="btn btn-success w-100"><i class="bi bi-check2-circle"></i> Оплатити</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const given = document.getElementById('given');
+  if (given) given.addEventListener('input', () => {
+    const diff = parseFloat(given.value || 0) - {{ order.total }};
+    document.getElementById('change').textContent = diff >= 0 ? 'Решта: ' + diff.toFixed(2) + ' ₴' : 'Недостатньо коштів';
+  });
+</script>
+{% endblock %}

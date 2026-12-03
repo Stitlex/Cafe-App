@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Бар' if area == 'bar' else 'Кухня' }}{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="30">{% endblock %}
+{% block content %}
+<div class="page-title">
+  {% if area == 'bar' %}<h1><i class="bi bi-cup-straw"></i> Черга бару</h1>
+  {% elif area == 'kitchen' %}<h1><i class="bi bi-fire"></i> Черга кухні</h1>
+  {% else %}<h1><i class="bi bi-fire"></i> Черга кухні та бару</h1>{% endif %}
+  {% if current_user.role == 'admin' %}
+  <div class="btn-group btn-group-sm">
+    {% for key, label in [('all', 'Усе'), ('kitchen', 'Кухня'), ('bar', 'Бар')] %}
+    <a class="btn btn-outline-secondary {% if area == key %}active{% endif %}" href="{{ url_for('orders.kitchen', area=key) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <span class="text-muted small">оновлюється автоматично кожні 30 с</span>
+</div>
+
+{% if order_notes %}
+<div class="card mb-3 border-warning">
+  <div class="card-header bg-warning-subtle py-2"><i class="bi bi-chat-left-text"></i> Коментарі до замовлень</div>
+  <ul class="list-group list-group-flush">
+    {% for order_id, n in order_notes.items() %}
+    <li class="list-group-item py-2"><b>№{{ order_id }}</b> · столик {{ n.table_number or 'з собою' }}: {{ n.comment }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+<div class="row g-3">
+  {% for status, title in [('waiting', 'Очікують'), ('cooking', 'Готуються'), ('ready', 'Готові до подачі')] %}
+  <div class="col-lg-4">
+    <h2 class="h6 text-uppercase text-muted">{{ title }} <span class="badge text-bg-secondary">{{ columns[status]|length }}</span></h2>
+    {% for i in columns[status] %}
+    <div class="card kitchen-card {{ status }} {% if status != 'ready' and i.waiting_minutes >= 20 %}late{% endif %} mb-2">
+      <div class="card-body py-2">
+        <div class="d-flex">
+          <b>{{ i.dish_name }}</b><span class="ms-2 badge text-bg-dark align-self-start">× {{ i.quantity }}</span>
+          <span class="ms-auto small {% if i.waiting_minutes >= 20 %}text-danger fw-bold{% else %}text-muted{% endif %}">{{ i.waiting_minutes }} хв</span>
+        </div>
+        <div class="small text-muted">{% if area == 'all' %}<span class="badge {{ 'text-bg-info' if i.area == 'bar' else 'text-bg-secondary' }}">{{ 'Бар' if i.area == 'bar' else 'Кухня' }}</span> {% endif %}Замовлення №{{ i.order_id }} · столик {{ i.table_number or 'з собою' }}
+          {% if i.cook_name %} · {{ i.cook_name }}{% endif %}
+          {% if i.comment %}<i class="bi bi-chat-left-text text-warning" title="Є коментар до замовлення: {{ i.comment }}"></i>{% endif %}</div>
+        {% if i.item_comment %}<div class="small text-danger fw-semibold"><i class="bi bi-exclamation-circle"></i> {{ i.item_comment }}</div>{% endif %}
+        {% if status == 'waiting' %}
+        <form method="post" action="{{ url_for('orders.kitchen_action', item_id=i.order_item_id, action='start') }}" class="mt-2">
+          <button class="btn btn-sm btn-warning"><i class="bi bi-play-fill"></i> Почати готувати</button></form>
+        {% elif status == 'cooking' %}
+        <form method="post" action="{{ url_for('orders.kitchen_action', item_id=i.order_item_id, action='ready') }}" class="mt-2">
+          <button class="btn btn-sm btn-info"><i class="bi bi-check2"></i> Готово</button></form>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <p class="text-muted small">Порожньо</p>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

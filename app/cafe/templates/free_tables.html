@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Вільні столики{% endblock %}
+{% block content %}
+<div class="page-title"><h1><i class="bi bi-search"></i> Пошук вільних столиків</h1></div>
+<form class="card card-body mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label small">Дата</label><input class="form-control" type="date" name="date" value="{{ f.date }}" required></div>
+    <div class="col-md-2"><label class="form-label small">З</label><input class="form-control" type="time" name="time_from" value="{{ f.time_from }}" required></div>
+    <div class="col-md-2"><label class="form-label small">До</label><input class="form-control" type="time" name="time_to" value="{{ f.time_to }}" required></div>
+    <div class="col-md-2"><label class="form-label small">Гостей</label><input class="form-control" type="number" min="1" name="guests" value="{{ f.guests }}" required></div>
+    <div class="col-md-3"><button class="btn btn-dark w-100"><i class="bi bi-search"></i> Знайти</button></div>
+  </div>
+  <div class="form-text">Якщо час «До» менший за «З», кінець проміжку – наступного дня.</div>
+</form>
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+
+{% if rows is not none %}
+<div class="card"><div class="table-responsive">
+  <table class="table table-hover mb-0">
+    <thead class="table-light"><tr><th>Столик</th><th>Місць</th><th>Розташування</th><th></th></tr></thead>
+    <tbody>
+    {% for t in rows %}
+      <tr><td>№{{ t.table_number }}</td><td>{{ t.seats }}</td><td>{{ t.location }}</td>
+        <td class="text-end"><a class="btn btn-sm btn-dark" href="{{ url_for('tables.reservation_form', table_id=t.table_id, date=f.date, time_from=f.time_from, time_to=f.time_to, guests_count=f.guests) }}">Забронювати</a></td></tr>
+    {% else %}
+      <tr><td colspan="4" class="text-center text-muted py-4">На цей час вільних столиків немає</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import delete_button %}
+{% block title %}{{ dish.name }}{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1>{{ dish.name }}</h1>
+  {% if not dish.is_available %}<span class="badge text-bg-danger">Стоп-лист</span>{% endif %}
+  <div class="ms-auto d-flex gap-2">
+    {% if current_user.role in ('admin', 'cook', 'barista') %}
+    <form method="post" action="{{ url_for('menu.toggle', id=dish.dish_id) }}">
+      <button class="btn btn-outline-secondary">{{ 'Поставити в стоп-лист' if dish.is_available else 'Повернути в меню' }}</button>
+    </form>
+    {% endif %}
+    {% if current_user.role == 'admin' %}
+    <a class="btn btn-outline-primary" href="{{ url_for('crud.edit', name='dishes', pk=dish.dish_id) }}"><i class="bi bi-pencil"></i> Редагувати</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card"><div class="card-body">
+      <dl class="row mb-0">
+        <dt class="col-6">Категорія</dt><dd class="col-6">{{ dish.category }}</dd>
+        <dt class="col-6">Ціна</dt><dd class="col-6">{{ dish.price|money }}</dd>
+        <dt class="col-6">Вихід</dt><dd class="col-6">{% if dish.portion_size %}{{ dish.portion_size }} {{ dish.portion_unit }}{% else %}–{% endif %}</dd>
+        {% if current_user.role == 'admin' %}
+        <dt class="col-6">Продано за 30 днів</dt><dd class="col-6">{{ sales.qty }} шт. / {{ sales.revenue|money }}</dd>
+        {% endif %}
+        <dt class="col-6">Можна приготувати</dt><dd class="col-6">{{ dish.portions_available if dish.portions_available is not none else '–' }} порцій</dd>
+      </dl>
+      {% if dish.description %}<hr><p class="mb-0 text-muted">{{ dish.description }}</p>{% endif %}
+    </div></div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header">Рецептура (на 1 порцію)</div>
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead class="table-light"><tr><th>Інгредієнт</th><th>Кількість</th><th>На складі</th>
+            {% if current_user.role == 'admin' %}<th></th>{% endif %}</tr></thead>
+          <tbody>
+          {% for r in recipe %}
+            <tr>
+              <td>{{ r.name }}</td><td>{{ r.quantity|num }} {{ r.unit }}</td>
+              <td>{{ r.stock_quantity|num }} {{ r.unit }}</td>
+              {% if current_user.role == 'admin' %}
+              <td class="text-end">{{ delete_button(url_for('menu.recipe_delete', id=dish.dish_id, ingredient_id=r.ingredient_id), 'Прибрати інгредієнт?') }}</td>
+              {% endif %}
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="text-muted text-center">Рецептуру не задано</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if current_user.role == 'admin' %}
+      <div class="card-footer">
+        <form class="row g-2" method="post" action="{{ url_for('menu.recipe_add', id=dish.dish_id) }}">
+          <div class="col-md-6"><select class="form-select" name="ingredient_id" required>
+            <option value="">– інгредієнт –</option>
+            {% for i in ingredients %}<option value="{{ i.ingredient_id }}">{{ i.name }} ({{ i.unit }})</option>{% endfor %}
+          </select></div>
+          <div class="col-md-3"><input class="form-control" type="number" step="0.001" min="0.001" name="quantity" placeholder="Кількість" required></div>
+          <div class="col-md-3"><button class="btn btn-dark w-100">Додати / змінити</button></div>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

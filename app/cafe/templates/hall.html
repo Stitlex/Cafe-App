@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Стан столиків{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="60">{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1><i class="bi bi-grid-3x3-gap"></i> Стан столиків</h1>
+  <span class="badge" style="background:#2e7d32">вільний</span>
+  <span class="badge" style="background:#c62828">зайнятий</span>
+  <span class="badge" style="background:#ef6c00">бронь (найближчі 2 год)</span>
+  <span class="badge" style="background:#9e9e9e">неактивний</span>
+</div>
+{% for location, tables in by_location.items() %}
+<h2 class="h5 mt-3">{{ location[:1]|upper }}{{ location[1:] }}</h2>
+<div class="row g-3">
+  {% for t in tables %}
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="table-tile {{ t.state }}">
+      <div class="num">{{ t.table_number }}</div>
+      <div class="small">{{ t.seats|seats }}</div>
+      {% if t.state == 'busy' %}
+        <div class="small mt-1">з {{ t.order_since|tm }} · {{ t.total|money }}</div>
+        <a class="btn btn-sm btn-light mt-2" href="{{ url_for('orders.order_detail', id=t.order_id) }}">Замовлення №{{ t.order_id }}</a>
+      {% elif t.state == 'reserved' %}
+        <div class="small mt-1">{{ t.reserved_from|tm }}–{{ t.reserved_to|tm }}<br>{{ t.guest_name }}</div>
+        <a class="btn btn-sm btn-light mt-2" href="{{ url_for('orders.new_order', table_id=t.table_id) }}">Посадити гостей</a>
+      {% elif t.state == 'free' %}
+        <a class="btn btn-sm btn-light mt-3" href="{{ url_for('orders.new_order', table_id=t.table_id) }}"><i class="bi bi-plus"></i> Замовлення</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

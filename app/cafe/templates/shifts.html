@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Графік змін{% endblock %}
+{% set day_names = ['Понеділок', 'Вівторок', 'Середа', 'Четвер', "П'ятниця", 'Субота', 'Неділя'] %}
+{% block content %}
+<div class="page-title">
+  <h1><i class="bi bi-calendar-week"></i> Графік змін</h1>
+  <div class="btn-group">
+    <a class="btn btn-outline-dark" href="{{ url_for('staff.shifts', week=prev_week.isoformat()) }}"><i class="bi bi-chevron-left"></i></a>
+    <span class="btn btn-outline-dark disabled">{{ start|dt }} – {{ end|dt }}</span>
+    <a class="btn btn-outline-dark" href="{{ url_for('staff.shifts', week=next_week.isoformat()) }}"><i class="bi bi-chevron-right"></i></a>
+  </div>
+  <a class="btn btn-link" href="{{ url_for('staff.shifts') }}">Поточний тиждень</a>
+  <span class="ms-auto text-muted">Мої години цього тижня: <b>{{ my_hours|round(1) }}</b></span>
+</div>
+
+{% if current_user.role == 'admin' %}
+<form class="card card-body mb-3" method="post" action="{{ url_for('staff.shift_new') }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label small">Працівник</label>
+      <select class="form-select" name="employee_id" required><option value="">–</option>
+        {% for e in employees %}<option value="{{ e.employee_id }}">{{ e.name }} ({{ e.position }})</option>{% endfor %}
+      </select></div>
+    <div class="col-md-2"><label class="form-label small">Дата</label><input class="form-control" type="date" name="shift_date" value="{{ start.isoformat() }}" required></div>
+    <div class="col-md-2"><label class="form-label small">Назва</label><input class="form-control" name="name" value="Ранкова" required></div>
+    <div class="col-md-2"><label class="form-label small">Початок</label><input class="form-control" type="time" name="start_time" value="08:00" required></div>
+    <div class="col-md-1"><label class="form-label small">Кінець</label><input class="form-control" type="time" name="end_time" value="15:00" required></div>
+    <div class="col-md-2"><button class="btn btn-dark w-100"><i class="bi bi-plus-lg"></i> Додати зміну</button></div>
+  </div>
+</form>
+{% endif %}
+
+<div class="row g-3">
+{% for d, slots in by_day.items() %}
+  <div class="col-md-6 col-xl">
+    <div class="card h-100 {% if d == today %}border border-2 border-dark{% endif %}">
+      <div class="card-header small fw-semibold">{{ day_names[loop.index0] }}, {{ d.strftime('%d.%m') }}</div>
+      <div class="card-body p-2">
+      {% for (name, t_from, t_to), people in slots.items() %}
+        <div class="border rounded p-2 mb-2 small">
+          <div class="d-flex"><b>{{ name }}</b><span class="ms-auto text-muted">{{ t_from|tm }}–{{ t_to|tm }}</span></div>
+          <ul class="list-unstyled mb-1 mt-1">
+            {% for s in people %}
+            <li class="d-flex align-items-center {% if s.employee_id == current_user.employee_id %}fw-bold text-primary{% endif %}">
+              {{ s.employee_name }} <span class="text-muted ms-1">· {{ s.position }}</span>
+              {% if current_user.role == 'admin' %}
+              <form class="ms-auto" method="post" action="{{ url_for('staff.shift_delete', id=s.shift_id) }}">
+                <button class="btn btn-link btn-sm p-0 text-danger" title="Прибрати зі зміни"><i class="bi bi-x"></i></button></form>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% if current_user.role == 'admin' %}
+          <form class="d-flex gap-1" method="post" action="{{ url_for('staff.shift_new') }}">
+            <input type="hidden" name="shift_date" value="{{ d.isoformat() }}"><input type="hidden" name="name" value="{{ name }}">
+            <input type="hidden" name="start_time" value="{{ t_from.strftime('%H:%M') }}"><input type="hidden" name="end_time" value="{{ t_to.strftime('%H:%M') }}">
+            <select class="form-select form-select-sm" name="employee_id" required><option value="">+ працівник</option>
+              {% for e in employees %}<option value="{{ e.employee_id }}">{{ e.name }} ({{ e.position }})</option>{% endfor %}
+            </select>
+            <button class="btn btn-sm btn-outline-dark"><i class="bi bi-plus"></i></button>
+          </form>
+          {% endif %}
+        </div>
+      {% else %}<div class="text-muted small">Змін немає</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}
